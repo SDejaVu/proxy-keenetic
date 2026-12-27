@@ -75,7 +75,7 @@ if [ -d "$LEGACY_DIR" ] || [ -x /opt/etc/init.d/S91atsproxy ] || [ -x /opt/sbin/
     [ -x /opt/etc/init.d/S91atsproxy ] && /opt/etc/init.d/S91atsproxy stop >/dev/null 2>&1 || true
     [ -x "$LEGACY_DIR/firewall.sh" ] && "$LEGACY_DIR/firewall.sh" stop >/dev/null 2>&1 || true
     # добить старые цепочки iptables, если firewall.sh не смог их снять
-    IPT=/opt/sbin/iptables
+    IPT="/opt/sbin/iptables -w"
     while $IPT -t nat -D PREROUTING -i br0 -p tcp -j ATS_PROXY_NAT 2>/dev/null; do :; done
     $IPT -t nat -F ATS_PROXY_NAT 2>/dev/null || true
     $IPT -t nat -X ATS_PROXY_NAT 2>/dev/null || true
@@ -108,6 +108,9 @@ mkdir -p /opt/sbin /opt/etc/init.d /opt/etc/proxy \
 
 echo "Распаковываю архив в /opt ..."
 tar -xzf "$TMP/$ASSET" -C /opt || fail "не удалось распаковать архив."
+
+# остатки прежних имён в каталоге настроек (если он перенесён из atsproxy)
+rm -f /opt/etc/proxy/run-atsproxy.sh /opt/etc/proxy/run-atsredirect.sh /opt/etc/proxy/proxy.env
 
 chmod 755 /opt/sbin/proxy /opt/sbin/proxy-redirect \
           /opt/etc/init.d/S91proxy /opt/etc/init.d/S92redirect \

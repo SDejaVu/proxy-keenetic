@@ -2,7 +2,7 @@
 PATH=/opt/sbin:/opt/bin:/opt/usr/sbin:/opt/usr/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # iptables rules for transparent proxy on Keenetic.
 # Devices listed in exclude-devices.txt bypass the proxy completely.
-IPT=/opt/sbin/iptables
+IPT="/opt/sbin/iptables -w"
 CH_NAT=PROXY_NAT
 CH_FWD=PROXY_FWD
 REDIR_PORT=13200

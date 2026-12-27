@@ -145,6 +145,9 @@ func configDir() string {
 		return d
 	}
 	if os.Geteuid() == 0 {
+		if _, err := os.Stat("/opt/etc"); err == nil {
+			return "/opt/etc/proxy"
+		}
 		return "/etc/proxy"
 	}
 	if x := os.Getenv("XDG_CONFIG_HOME"); x != "" {

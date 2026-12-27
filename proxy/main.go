@@ -176,6 +176,7 @@ type Settings struct {
 	SharedForceEdited bool     `json:"shared_force_edited,omitempty"`
 	Token             string   `json:"token"`
 	UIPort            int      `json:"ui_port"`
+	UIBind            string   `json:"ui_bind,omitempty"`
 }
 
 type Store struct {
@@ -1411,7 +1412,7 @@ func start(cfg *ClientConfig, store *Store) (*Runtime, error) {
 		pl.Close()
 		return nil, err
 	}
-	store.Update(func(s *Settings) { s.UIPort = uport })
+	store.Update(func(s *Settings) { s.UIPort = uport; s.UIBind = uiBind })
 	ui := &UI{app: app, addr: net.JoinHostPort(uiBind, itoa(uport)), token: store.Get().Token}
 	rt := &Runtime{App: app, UI: ui, stop: make(chan struct{})}
 	ps := &http.Server{Handler: app, ReadHeaderTimeout: 30 * time.Second}
@@ -1526,7 +1527,11 @@ func callAPI(path string, body any) (Status, error) {
 		b, _ := json.Marshal(body)
 		r, method = strings.NewReader(string(b)), "POST"
 	}
-	req, _ := http.NewRequest(method, fmt.Sprintf("http://127.0.0.1:%d%s", s.UIPort, path), r)
+	uiHost := s.UIBind
+	if uiHost == "" || uiHost == "0.0.0.0" || uiHost == "::" {
+		uiHost = "127.0.0.1"
+	}
+	req, _ := http.NewRequest(method, fmt.Sprintf("http://%s%s", net.JoinHostPort(uiHost, itoa(s.UIPort)), path), r)
 	req.Header.Set("X-Token", s.Token)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)

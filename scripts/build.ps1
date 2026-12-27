@@ -1,7 +1,7 @@
-# Сборка релиза atsproxy-keenetic под Keenetic / Entware (linux/mipsle, softfloat).
+# Сборка релиза proxy-keenetic под Keenetic / Entware (linux/mipsle, softfloat).
 # Запуск из корня репозитория:  powershell -ExecutionPolicy Bypass -File scripts\build.ps1
 param(
-    [string]$Version = "1.1.1",
+    [string]$Version = "1.2.0",
     [switch]$SkipIcons
 )
 $ErrorActionPreference = "Stop"
@@ -10,7 +10,7 @@ $dist = Join-Path $root "dist"
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 
 if (-not $SkipIcons) {
-    python (Join-Path $root "atsproxy\gen_icons.py")
+    python (Join-Path $root "proxy\gen_icons.py")
 }
 
 $env:CGO_ENABLED = "0"
@@ -18,16 +18,16 @@ $env:GOOS = "linux"
 $env:GOARCH = "mipsle"
 $env:GOMIPS = "softfloat"
 
-Write-Host "==> building atsproxy (mipsle)"
-Push-Location (Join-Path $root "atsproxy")
+Write-Host "==> building proxy (mipsle)"
+Push-Location (Join-Path $root "proxy")
 go mod tidy
-go build -trimpath -ldflags "-s -w" -o (Join-Path $dist "atsproxy-mipsle") .
+go build -trimpath -ldflags "-s -w" -o (Join-Path $dist "proxy-mipsle") .
 Pop-Location
 
-Write-Host "==> building atsredirect (mipsle)"
-Push-Location (Join-Path $root "atsredirect")
+Write-Host "==> building proxy-redirect (mipsle)"
+Push-Location (Join-Path $root "proxy-redirect")
 go mod tidy
-go build -trimpath -ldflags "-s -w" -o (Join-Path $dist "atsredirect-mipsle") .
+go build -trimpath -ldflags "-s -w" -o (Join-Path $dist "proxy-redirect-mipsle") .
 Pop-Location
 
 Write-Host "==> packing release"

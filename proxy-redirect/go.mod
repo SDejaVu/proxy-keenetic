@@ -1,4 +1,4 @@
-module atsredirect
+module proxy-redirect
 
 go 1.26.0
 

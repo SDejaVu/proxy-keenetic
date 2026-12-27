@@ -32,7 +32,7 @@ import (
 	"golang.org/x/net/idna"
 )
 
-const Version = "1.1.1"
+const Version = "1.2.0"
 
 //go:embed ui.html
 var uiHTML []byte
@@ -141,17 +141,17 @@ func parseConfig(buf []byte) (*ClientConfig, error) {
 }
 
 func configDir() string {
-	if d := os.Getenv("ATSPROXY_DIR"); d != "" {
+	if d := os.Getenv("PROXY_DIR"); d != "" {
 		return d
 	}
 	if os.Geteuid() == 0 {
-		return "/etc/atsproxy"
+		return "/etc/proxy"
 	}
 	if x := os.Getenv("XDG_CONFIG_HOME"); x != "" {
-		return filepath.Join(x, "atsproxy")
+		return filepath.Join(x, "proxy")
 	}
 	h, _ := os.UserHomeDir()
-	return filepath.Join(h, ".config", "atsproxy")
+	return filepath.Join(h, ".config", "proxy")
 }
 
 func loadClientConfigFile() (*ClientConfig, error) {
@@ -819,7 +819,7 @@ func (a *App) heartbeat() (Link, int, string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", "http://"+a.cfg.API+"/proxy-api/hb?"+q.Encode(), nil)
-	req.Header.Set("User-Agent", "AtsProxy/"+Version)
+	req.Header.Set("User-Agent", "proxy/"+Version)
 	resp, err := a.upTr.RoundTrip(req)
 	if err != nil {
 		if isDenied(err) {
@@ -1399,7 +1399,7 @@ func start(cfg *ClientConfig, store *Store) (*Runtime, error) {
 		return nil, err
 	}
 	app.listenAt = net.JoinHostPort("127.0.0.1", itoa(pport))
-	uiBind := os.Getenv("ATSPROXY_UI_BIND")
+	uiBind := os.Getenv("PROXY_UI_BIND")
 	if uiBind == "" {
 		uiBind = "127.0.0.1"
 	}
@@ -1542,11 +1542,11 @@ func callAPI(path string, body any) (Status, error) {
 	return out, nil
 }
 
-const usage = `atsproxy — клиент прокси.
-  atsproxy run [--headless]
-  atsproxy status
-  atsproxy quit
-  atsproxy version
+const usage = `proxy — клиент прокси.
+  proxy run [--headless]
+  proxy status
+  proxy quit
+  proxy version
 `
 
 func main() {

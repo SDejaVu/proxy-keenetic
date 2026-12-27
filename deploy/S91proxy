@@ -1,0 +1,62 @@
+#!/bin/sh
+# Proxy client "keenetic-home" (headless mipsle build) for Keenetic router.
+# Sourced by /opt/etc/init.d/rc.unslung: do not use exit here.
+
+DIR=/opt/etc/proxy
+RUN="$DIR/run-proxy.sh"
+LOG=/opt/var/log/proxy.log
+PID=/opt/var/run/proxy.pid
+export PROXY_DIR="$DIR"
+export PROXY_UI_BIND="${PROXY_UI_BIND:-192.168.1.1}"
+export GOMEMLIMIT=48MiB
+export GOGC=50
+PATH=/opt/sbin:/opt/bin:/opt/usr/sbin:/opt/usr/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+proxy_start() {
+    mkdir -p /opt/var/run /opt/var/log
+    [ -f "$DIR/client.json" ] || { echo "proxy: $DIR/client.json not found"; return 1; }
+    if pidof proxy >/dev/null 2>&1; then
+        touch "$DIR/enabled"
+        echo "proxy: already running"
+        return 0
+    fi
+    [ -x "$RUN" ] || { echo "proxy: $RUN not found"; return 1; }
+    rm -f "$DIR/.lock" "$PID"
+    /opt/sbin/start-stop-daemon -S -b -m -p "$PID" -x /bin/sh -- "$RUN"
+    sleep 1
+    if pidof proxy >/dev/null 2>&1; then
+        touch "$DIR/enabled"
+        logger -t proxy "started: keenetic-home (pid $(pidof proxy))"
+        echo "proxy: started"
+        return 0
+    fi
+    echo "proxy: failed to start, see $LOG"
+    return 1
+}
+
+proxy_stop() {
+    rm -f "$DIR/enabled"
+    if [ -f "$PID" ]; then kill "$(cat "$PID")" 2>/dev/null; fi
+    pidof proxy >/dev/null 2>&1 && killall proxy 2>/dev/null
+    rm -f "$PID"
+    logger -t proxy "stopped"
+    echo "proxy: stopped"
+    return 0
+}
+
+proxy_status() {
+    if pidof proxy >/dev/null 2>&1; then
+        echo "proxy: running (pid $(pidof proxy))"
+        return 0
+    fi
+    echo "proxy: stopped"
+    return 1
+}
+
+case "$1" in
+    start) proxy_start ;;
+    stop) proxy_stop ;;
+    restart) proxy_stop; sleep 1; proxy_start ;;
+    status) proxy_status ;;
+    *) echo "Usage: $0 {start|stop|restart|status}" ;;
+esac

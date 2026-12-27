@@ -1,21 +1,21 @@
-# AtsProxy / Kproxy для Keenetic
+# proxy / Kproxy для Keenetic
 
-Прокси-клиент и прозрачный перехватчик трафика для роутеров **Keenetic** с Entware: локальный HTTP/HTTPS-прокси `atsproxy`, редиректор `atsredirect` с анализом SNI/Host и веб-панель управления **Kproxy**.
+Прокси-клиент и прозрачный перехватчик трафика для роутеров **Keenetic** с Entware: локальный HTTP/HTTPS-прокси `proxy`, редиректор `proxy-redirect` с анализом SNI/Host и веб-панель управления **Kproxy**.
 
 Проект собран и проверен на **Keenetic Viva (KN-1913)**, KeeneticOS 5.1.10, Entware (`mipsel_24kc`, `linux/mipsle`, softfloat).
 
-> Это клиентская часть. Для работы нужен **AtsProxy-совместимый прокси-сервер**: HTTP/HTTPS-прокси с методом `CONNECT`, при необходимости с mTLS или Basic-авторизацией, и (опционально) HTTP-endpoint `/proxy-api/hb` для heartbeat и общих списков. Конфигурация `client.json` выдаётся панелью сервера либо создаётся вручную по шаблону.
+> Это клиентская часть. Для работы нужен **совместимый прокси-сервер**: HTTP/HTTPS-прокси с методом `CONNECT`, при необходимости с mTLS или Basic-авторизацией, и (опционально) HTTP-endpoint `/proxy-api/hb` для heartbeat и общих списков. Конфигурация `client.json` выдаётся панелью сервера либо создаётся вручную по шаблону.
 
 ## Состав
 
 | Компонент | Назначение |
 |---|---|
-| `atsproxy` (`/opt/sbin/atsproxy`) | Локальный прокси на `127.0.0.1:13128` и веб-панель Kproxy на `:13129`. Ходит вверх через HTTP/HTTPS-прокси (mTLS / логин-пароль / без авторизации), ведёт списки «напрямую» и «всегда через прокси», проверяет связь с сервером (heartbeat), поддерживает failsafe. |
-| `atsredirect` (`/opt/sbin/atsredirect`) | Прозрачный TCP-редиректор на `0.0.0.0:13200`. Забирает соединения из iptables (`REDIRECT`), определяет домен по TLS SNI или HTTP `Host`, для ECH/без SNI решает по GeoIP (встроенный список российских сетей) и передаёт соединение в `atsproxy` через `CONNECT`. |
-| `firewall.sh` | Правила iptables: перехват TCP 80/443 из LAN-моста `br0` в `atsredirect`, блокировка QUIC (UDP 443) для перевода браузеров на TCP, исключения по MAC-адресам. |
-| `S91atsproxy`, `S92atsredirect` | Init-скрипты Entware (`/opt/etc/init.d/`) с автозапуском через `rc.unslung`. |
-| `90-atsproxy.sh` | Хук NDM (`/opt/etc/ndm/netfilter.d/`) — восстанавливает правила после перезагрузки firewall Keenetic. |
-| `atsproxy-watchdog` | Cron-сторож (`/opt/etc/cron.1min/`) — поднимает упавшие процессы и проверяет правила раз в минуту. |
+| `proxy` (`/opt/sbin/proxy`) | Локальный прокси на `127.0.0.1:13128` и веб-панель Kproxy на `:13129`. Ходит вверх через HTTP/HTTPS-прокси (mTLS / логин-пароль / без авторизации), ведёт списки «напрямую» и «всегда через прокси», проверяет связь с сервером (heartbeat), поддерживает failsafe. |
+| `proxy-redirect` (`/opt/sbin/proxy-redirect`) | Прозрачный TCP-редиректор на `0.0.0.0:13200`. Забирает соединения из iptables (`REDIRECT`), определяет домен по TLS SNI или HTTP `Host`, для ECH/без SNI решает по GeoIP (встроенный список российских сетей) и передаёт соединение в `proxy` через `CONNECT`. |
+| `firewall.sh` | Правила iptables: перехват TCP 80/443 из LAN-моста `br0` в `proxy-redirect`, блокировка QUIC (UDP 443) для перевода браузеров на TCP, исключения по MAC-адресам. |
+| `S91proxy`, `S92redirect` | Init-скрипты Entware (`/opt/etc/init.d/`) с автозапуском через `rc.unslung`. |
+| `90-proxy.sh` | Хук NDM (`/opt/etc/ndm/netfilter.d/`) — восстанавливает правила после перезагрузки firewall Keenetic. |
+| `proxy-watchdog` | Cron-сторож (`/opt/etc/cron.1min/`) — поднимает упавшие процессы и проверяет правила раз в минуту. |
 
 ## Как работает
 
@@ -23,15 +23,15 @@
 LAN-клиенты (br0)
    │  TCP 80/443
    ▼
-iptables nat PREROUTING (ATS_PROXY_NAT)
+iptables nat PREROUTING (PROXY_NAT)
    ├─ частные/локальные сети → RETURN (напрямую)
    ├─ MAC из exclude-devices.txt → RETURN (напрямую)
-   └─ REDIRECT :13200 → atsredirect
-                         ├─ есть SNI (TLS) или Host (HTTP) → CONNECT host:port в atsproxy
+   └─ REDIRECT :13200 → proxy-redirect
+                         ├─ есть SNI (TLS) или Host (HTTP) → CONNECT host:port в proxy
                          └─ нет SNI (ECH) / не-TLS:
                               ├─ IP из ru.zone (RU) → напрямую
-                              └─ зарубежный IP → CONNECT ip:port в atsproxy
-atsproxy (127.0.0.1:13128)
+                              └─ зарубежный IP → CONNECT ip:port в proxy
+proxy (127.0.0.1:13128)
    ├─ localhost и частные сети — всегда напрямую
    ├─ «Всегда через прокси» (force) — через прокси даже из списков «напрямую»
    ├─ «Напрямую» (direct) — напрямую (домены разрешаются в IP и для ECH-соединений)
@@ -55,7 +55,7 @@ UDP 443 (QUIC) из br0 → REJECT (кроме исключённых MAC), чт
 - **Heartbeat и общие списки от администратора**: `bypass`/`force` с сервера, интервал опроса; локальное редактирование общих списков отключает их автообновление.
 - **Failsafe**: при недоступности сервера временно пускать трафик напрямую (включается/выключается в панели).
 - **Автозапуск и живучесть**: `rc.unslung`, хук NDM после перезагрузки firewall, cron-watchdog, `enabled`-флаг.
-- **Малый размер**: статически собранные Go-бинарники без cgo (≈8,8 МБ `atsproxy` и ≈4,7 МБ `atsredirect` для mipsle).
+- **Малый размер**: статически собранные Go-бинарники без cgo (≈8,8 МБ `proxy` и ≈4,7 МБ `proxy-redirect` для mipsle).
 
 ## Быстрый старт на Keenetic
 
@@ -67,38 +67,38 @@ opkg update && opkg install iptables curl ca-certificates
 
 # 2. Скачать установщик и запустить
 mkdir -p /opt/tmp && cd /opt/tmp
-curl -fsSL -O https://raw.githubusercontent.com/SDeJaVu/atsproxy-keenetic/main/install.sh
+curl -fsSL -O https://raw.githubusercontent.com/SDeJaVu/proxy-keenetic/main/install.sh
 chmod +x install.sh
 ./install.sh
 ```
 
-Установщик скачает релизный архив `atsproxy-keenetic-1.1.1.tar.gz` со страницы [Releases](../../releases), проверит (если возможно) SHA-256, разложит файлы в `/opt` и создаст нужные каталоги. **Конфигурация `client.json` не входит в архив** — положите её до запуска:
+Установщик скачает релизный архив `proxy-keenetic-1.2.0.tar.gz` со страницы [Releases](../../releases), проверит (если возможно) SHA-256, разложит файлы в `/opt` и создаст нужные каталоги. **Конфигурация `client.json` не входит в архив** — положите её до запуска:
 
 ```sh
-mkdir -p /opt/etc/atsproxy && chmod 700 /opt/etc/atsproxy
+mkdir -p /opt/etc/proxy && chmod 700 /opt/etc/proxy
 # Вариант 1: готовый client.json из панели вашего прокси-сервера.
 # Вариант 2: по шаблону (для режима без авторизации):
-cp /opt/etc/atsproxy/client.json.none.example /opt/etc/atsproxy/client.json
+cp /opt/etc/proxy/client.json.none.example /opt/etc/proxy/client.json
 # отредактируйте server/port/api и при необходимости другие поля:
-vi /opt/etc/atsproxy/client.json
-chmod 600 /opt/etc/atsproxy/client.json
+vi /opt/etc/proxy/client.json
+chmod 600 /opt/etc/proxy/client.json
 
 # 3. Запуск (install.sh запускает службы сам, если client.json уже есть)
-/opt/etc/init.d/S91atsproxy start
-/opt/etc/init.d/S92atsredirect start
+/opt/etc/init.d/S91proxy start
+/opt/etc/init.d/S92redirect start
 
 # 4. Проверка
-/opt/sbin/atsproxy status
+/opt/sbin/proxy status
 ```
 
-Веб-панель Kproxy: `http://192.168.1.1:13129/` из LAN (по умолчанию слушает `192.168.1.1`; если LAN-IP роутера другой — поправьте `ATSPROXY_UI_BIND` в `/opt/etc/init.d/S91atsproxy`).
+Веб-панель Kproxy: `http://192.168.1.1:13129/` из LAN (по умолчанию слушает `192.168.1.1`; если LAN-IP роутера другой — поправьте `PROXY_UI_BIND` в `/opt/etc/init.d/S91proxy`).
 
 ## Конфигурация
 
-Файлы лежат в `/opt/etc/atsproxy/` (каталог `700`, файлы `600`):
+Файлы лежат в `/opt/etc/proxy/` (каталог `700`, файлы `600`):
 
 - `client.json` — адрес прокси-сервера, тип авторизации, сертификаты/пароль, `api` для heartbeat, `local_port`. Поля и примеры: [docs/CONFIG.md](docs/CONFIG.md).
-- `settings.json` — создаётся `atsproxy`: переключатель `enabled`, `failsafe`, личные/общие списки, токен веб-панели, порт UI.
+- `settings.json` — создаётся `proxy`: переключатель `enabled`, `failsafe`, личные/общие списки, токен веб-панели, порт UI.
 - `exclude-devices.txt` — MAC-адреса устройств, которые всегда идут напрямую (образец: `deploy/exclude-devices.txt.example`).
 
 Форматы записей в списках: `example.com` (включая поддомены), `*.ru` (вся зона), `192.168.5.10`, `10.20.0.0/16`; комментарии после `#`; до 1000 строк на список. «Всегда через прокси» имеет приоритет над «напрямую».
@@ -108,26 +108,26 @@ chmod 600 /opt/etc/atsproxy/client.json
 ## Исключения устройств
 
 ```sh
-echo 'aa:bb:cc:dd:ee:ff' >> /opt/etc/atsproxy/exclude-devices.txt
-/opt/etc/atsproxy/firewall.sh ensure
+echo 'aa:bb:cc:dd:ee:ff' >> /opt/etc/proxy/exclude-devices.txt
+/opt/etc/proxy/firewall.sh ensure
 ```
 
-Правила `ATS_PROXY_NAT` и `ATS_PROXY_FWD` пересобираются: для указанных MAC стоит `RETURN` до правил `REDIRECT` и `REJECT`. Чтобы старые соединения устройства закрылись, перезапустите приложение на устройстве или перезагрузите его.
+Правила `PROXY_NAT` и `PROXY_FWD` пересобираются: для указанных MAC стоит `RETURN` до правил `REDIRECT` и `REJECT`. Чтобы старые соединения устройства закрылись, перезапустите приложение на устройстве или перезагрузите его.
 
 ## Управление службами
 
 ```sh
-/opt/etc/init.d/S91atsproxy start|stop|restart|status
-/opt/etc/init.d/S92atsredirect start|stop|restart|status
-/opt/etc/atsproxy/firewall.sh start|ensure|stop
-/opt/sbin/atsproxy status|quit|version
+/opt/etc/init.d/S91proxy start|stop|restart|status
+/opt/etc/init.d/S92redirect start|stop|restart|status
+/opt/etc/proxy/firewall.sh start|ensure|stop
+/opt/sbin/proxy status|quit|version
 ```
 
-Логи: `/opt/var/log/atsproxy.log`, `/opt/var/log/atsredirect.log`. PID: `/opt/var/run/atsproxy.pid`, `/opt/var/run/atsredirect.pid`.
+Логи: `/opt/var/log/proxy.log`, `/opt/var/log/proxy-redirect.log`. PID: `/opt/var/run/proxy.pid`, `/opt/var/run/proxy-redirect.pid`.
 
-- `S91atsproxy start` создаёт флаг `/opt/etc/atsproxy/enabled`; `stop` удаляет его.
-- `S92atsredirect` работает только при наличии `enabled`, запускает `atsredirect` и вызывает `firewall.sh start`.
-- Остановка `S92atsredirect` снимает правила iptables (`firewall.sh stop`).
+- `S91proxy start` создаёт флаг `/opt/etc/proxy/enabled`; `stop` удаляет его.
+- `S92redirect` работает только при наличии `enabled`, запускает `proxy-redirect` и вызывает `firewall.sh start`.
+- Остановка `S92redirect` снимает правила iptables (`firewall.sh stop`).
 
 ## Сборка из исходников
 
@@ -135,7 +135,7 @@ echo 'aa:bb:cc:dd:ee:ff' >> /opt/etc/atsproxy/exclude-devices.txt
 
 ```sh
 # Linux/macOS/WSL/Git Bash
-sh scripts/build.sh 1.1.1
+sh scripts/build.sh 1.2.0
 ```
 
 ```powershell
@@ -143,21 +143,21 @@ sh scripts/build.sh 1.1.1
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1
 ```
 
-Скрипты собирают оба бинарника под `GOOS=linux GOARCH=mipsle GOMIPS=softfloat CGO_ENABLED=0` с `-trimpath -ldflags "-s -w"`, пакуют `dist/atsproxy-keenetic-1.1.1.tar.gz` и `dist/SHA256SUMS`. Ручная сборка:
+Скрипты собирают оба бинарника под `GOOS=linux GOARCH=mipsle GOMIPS=softfloat CGO_ENABLED=0` с `-trimpath -ldflags "-s -w"`, пакуют `dist/proxy-keenetic-1.2.0.tar.gz` и `dist/SHA256SUMS`. Ручная сборка:
 
 ```sh
-cd atsproxy
-CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -trimpath -ldflags "-s -w" -o ../dist/atsproxy-mipsle .
-cd ../atsredirect
-CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -trimpath -ldflags "-s -w" -o ../dist/atsredirect-mipsle .
+cd proxy
+CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -trimpath -ldflags "-s -w" -o ../dist/proxy-mipsle .
+cd ../proxy-redirect
+CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -trimpath -ldflags "-s -w" -o ../dist/proxy-redirect-mipsle .
 ```
 
-Для другой архитектуры (arm64, mipsel и т.п.) замените `GOARCH`/`GOMIPS`; init-скрипты и firewall от архитектуры не зависят. `atsredirect` использует Linux-специфичный `SO_ORIGINAL_DST` (`golang.org/x/sys/unix`).
+Для другой архитектуры (arm64, mipsel и т.п.) замените `GOARCH`/`GOMIPS`; init-скрипты и firewall от архитектуры не зависят. `proxy-redirect` использует Linux-специфичный `SO_ORIGINAL_DST` (`golang.org/x/sys/unix`).
 
 ## Обновление и удаление
 
-- Обновление: повторно запустите `install.sh` (или распакуйте новый архив в `/opt` и перезапустите `S91atsproxy`/`S92atsredirect`). `client.json`, `settings.json` и `exclude-devices.txt` сохраняются.
-- Удаление: `sh uninstall.sh` — снимает правила, останавливает и удаляет программу и автозагрузку, настройки оставляет. `sh uninstall.sh --purge` — удаляет и `/opt/etc/atsproxy`.
+- Обновление: повторно запустите `install.sh` (или распакуйте новый архив в `/opt` и перезапустите `S91proxy`/`S92redirect`). `client.json`, `settings.json` и `exclude-devices.txt` сохраняются. При обновлении со старой установки `atsproxy` (репозиторий v1.1.x) установщик сам остановит старые службы, перенесёт настройки из `/opt/etc/atsproxy` в `/opt/etc/proxy` и удалит старые файлы и правила `ATS_PROXY_NAT`/`ATS_PROXY_FWD`.
+- Удаление: `sh uninstall.sh` — снимает правила, останавливает и удаляет программу и автозагрузку, настройки оставляет. `sh uninstall.sh --purge` — удаляет и `/opt/etc/proxy`.
 
 ## Ограничения и безопасность
 
@@ -170,10 +170,10 @@ CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -trimpath -ldfl
 ## Лицензия и данные
 
 - Код: MIT, см. [LICENSE](LICENSE).
-- `atsredirect/ru.zone` — агрегированный список IPv4-сетей России с [ipdeny.com](https://www.ipdeny.com/ipblocks/data/aggregated/ru-aggregated.zone) (обновляется скриптом `atsredirect/update_ru_zone.py`).
+- `proxy-redirect/ru.zone` — агрегированный список IPv4-сетей России с [ipdeny.com](https://www.ipdeny.com/ipblocks/data/aggregated/ru-aggregated.zone) (обновляется скриптом `proxy-redirect/update_ru_zone.py`).
 - Зависимости Go: `golang.org/x/net/idna`, `golang.org/x/text`, `golang.org/x/sys/unix`.
 
 ## Проверено на
 
 - Keenetic Viva **KN-1913**, KeeneticOS 5.1.10, Entware `busybox 1.37.0-4`, `iptables 1.4.21-4`, `curl 8.12.1-2`, `ca-certificates 20250419-2`.
-- Контрольные суммы собранных из этого репозитория бинарников совпадают с установленными на роутере: `atsproxy` 1.1.1 и `atsredirect` (сборка 27 декабря 2026 г.).
+- Контрольные суммы собранных из этого репозитория бинарников совпадают с установленными на роутере: `proxy` 1.2.0 и `proxy-redirect` (сборка 27 декабря 2026 г.).

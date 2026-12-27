@@ -2,21 +2,21 @@
 
 ## Расположение файлов
 
-По умолчанию `atsproxy` использует каталог `/opt/etc/atsproxy` (задаётся переменной `ATSPROXY_DIR`; в `S91atsproxy` она экспортируется явно, потому что при запуске от root встроенный путь по умолчанию — `/etc/atsproxy`).
+По умолчанию `proxy` использует каталог `/opt/etc/proxy` (задаётся переменной `PROXY_DIR`; в `S91proxy` она экспортируется явно, потому что при запуске от root встроенный путь по умолчанию — `/etc/proxy`).
 
 | Файл | Кто создаёт | Назначение |
 |---|---|---|
 | `client.json` | вы / панель сервера | подключение к прокси-серверу (адрес, авторизация, сертификаты) |
-| `settings.json` | `atsproxy` | переключатель, failsafe, списки, токен панели, порт UI |
+| `settings.json` | `proxy` | переключатель, failsafe, списки, токен панели, порт UI |
 | `exclude-devices.txt` | вы | MAC-адреса устройств, идущих напрямую |
-| `enabled` | `S91atsproxy start` | флаг работы сервиса; удаляется при `stop` |
-| `.lock` | `atsproxy` | защита от второго экземпляра (`flock`) |
+| `enabled` | `S91proxy start` | флаг работы сервиса; удаляется при `stop` |
+| `.lock` | `proxy` | защита от второго экземпляра (`flock`) |
 
 Права: каталог `700`, `client.json` и `settings.json` — `600`.
 
 ## `client.json`
 
-Примеры: `deploy/client.json.none.example`, `deploy/client.json.password.example`, `deploy/client.json.cert.example` (после установки лежат в `/opt/etc/atsproxy/`).
+Примеры: `deploy/client.json.none.example`, `deploy/client.json.password.example`, `deploy/client.json.cert.example` (после установки лежат в `/opt/etc/proxy/`).
 
 | Поле | Тип | По умолчанию | Описание |
 |---|---|---|---|
@@ -47,7 +47,7 @@
 
 ## `settings.json`
 
-Создаётся и обновляется `atsproxy` автоматически. Пример структуры:
+Создаётся и обновляется `proxy` автоматически. Пример структуры:
 
 ```json
 {
@@ -109,11 +109,11 @@
 
 ## Heartbeat и общие списки
 
-`atsproxy` периодически (по умолчанию каждые 60 с; при ошибках — 15 с, при серии ошибок — 10 с) шлёт через upstream-прокси:
+`proxy` периодически (по умолчанию каждые 60 с; при ошибках — 15 с, при серии ошибок — 10 с) шлёт через upstream-прокси:
 
 ```
-GET http://<api>/proxy-api/hb?v=1.1.1&on=1&sys=1&pc=<hostname>&os=linux
-User-Agent: AtsProxy/1.1.1
+GET http://<api>/proxy-api/hb?v=1.2.0&on=1&sys=1&pc=<hostname>&os=linux
+User-Agent: proxy/1.2.0
 ```
 
 Ответы:
@@ -131,7 +131,7 @@ User-Agent: AtsProxy/1.1.1
 
 ## Веб-панель и HTTP API
 
-Панель Kproxy слушает `ATSPROXY_UI_BIND:<ui_port>` (по умолчанию в `S91atsproxy`: `192.168.1.1`, порт `local_port+1`, то есть `13129`). Доступ к API требует токен: заголовок `X-Token: <token>` или параметр `?t=<token>`. Для LAN-клиента `GET /` с правильным `Host` без токена автоматически перенаправляется на `/?t=<token>`.
+Панель Kproxy слушает `PROXY_UI_BIND:<ui_port>` (по умолчанию в `S91proxy`: `192.168.1.1`, порт `local_port+1`, то есть `13129`). Доступ к API требует токен: заголовок `X-Token: <token>` или параметр `?t=<token>`. Для LAN-клиента `GET /` с правильным `Host` без токена автоматически перенаправляется на `/?t=<token>`.
 
 | Метод и путь | Тело | Действие |
 |---|---|---|
@@ -153,10 +153,10 @@ User-Agent: AtsProxy/1.1.1
 ## CLI
 
 ```
-atsproxy run [--headless]   запуск (в Linux-сборке флаг не обязателен)
-atsproxy status             статус через локальный API (читает settings.json)
-atsproxy quit               остановить сервис
-atsproxy version            версия (1.1.1)
+proxy run [--headless]   запуск (в Linux-сборке флаг не обязателен)
+proxy status             статус через локальный API (читает settings.json)
+proxy quit               остановить сервис
+proxy version            версия (1.2.0)
 ```
 
 `status` требует, чтобы сервис был запущен и в `settings.json` был `ui_port`.
@@ -165,28 +165,28 @@ atsproxy version            версия (1.1.1)
 
 | Переменная | Назначение |
 |---|---|
-| `ATSPROXY_DIR` | каталог конфигурации (в `S91atsproxy` — `/opt/etc/atsproxy`) |
-| `ATSPROXY_UI_BIND` | адрес прослушивания веб-панели (по умолчанию в коде `127.0.0.1`, в `S91atsproxy` — `192.168.1.1`) |
-| `GOMEMLIMIT`, `GOGC` | ограничение памяти Go (в init-скриптах `48MiB`/`GC=50` для `atsproxy`, `32MiB`/`GC=50` для `atsredirect`) |
-| `ATS_LISTEN` | адрес `atsredirect` (по умолчанию `0.0.0.0:13200`) |
-| `ATS_UPSTREAM` | адрес локального прокси для `atsredirect` (по умолчанию `127.0.0.1:13128`) |
-| `ATS_DEBUG=1` | включить отладочный лог решений `atsredirect` (в какой upstream/напрямую ушло соединение) |
+| `PROXY_DIR` | каталог конфигурации (в `S91proxy` — `/opt/etc/proxy`) |
+| `PROXY_UI_BIND` | адрес прослушивания веб-панели (по умолчанию в коде `127.0.0.1`, в `S91proxy` — `192.168.1.1`) |
+| `GOMEMLIMIT`, `GOGC` | ограничение памяти Go (в init-скриптах `48MiB`/`GC=50` для `proxy`, `32MiB`/`GC=50` для `proxy-redirect`) |
+| `REDIRECT_LISTEN` | адрес `proxy-redirect` (по умолчанию `0.0.0.0:13200`) |
+| `REDIRECT_UPSTREAM` | адрес локального прокси для `proxy-redirect` (по умолчанию `127.0.0.1:13128`) |
+| `REDIRECT_DEBUG=1` | включить отладочный лог решений `proxy-redirect` (в какой upstream/напрямую ушло соединение) |
 
 ## Firewall (`firewall.sh`)
 
-Цепочки iptables создаются в таблице `nat` (`ATS_PROXY_NAT`) и `filter` (`ATS_PROXY_FWD`), порт редиректора — `13200`.
+Цепочки iptables создаются в таблице `nat` (`PROXY_NAT`) и `filter` (`PROXY_FWD`), порт редиректора — `13200`.
 
-- `ATS_PROXY_NAT` (вызывается из `nat PREROUTING -i br0 -p tcp`):
+- `PROXY_NAT` (вызывается из `nat PREROUTING -i br0 -p tcp`):
   - `RETURN` для `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.168.0.0/16`, `224.0.0.0/4`, `240.0.0.0/4`;
   - `RETURN` по MAC из `exclude-devices.txt` (`-m mac --mac-source`);
   - `REDIRECT --to-ports 13200` для `-p tcp --dport 443` и `--dport 80`.
-- `ATS_PROXY_FWD` (вставляется первой в `FORWARD -i br0`):
+- `PROXY_FWD` (вставляется первой в `FORWARD -i br0`):
   - `RETURN` по MAC из `exclude-devices.txt`;
   - `REJECT --reject-with icmp-port-unreachable` для `-p udp --dport 443` (QUIC), чтобы браузеры и приложения перешли на TCP.
 - Команды: `firewall.sh start|ensure` — пересобрать и повесить правила (идемпотентно); `stop` — снять правила и удалить цепочки.
 
 ## Переменные и файлы, которые стоит знать
 
-- `/opt/var/log/atsproxy.log`, `/opt/var/log/atsredirect.log` — stdout/stderr сервисов.
-- `/opt/var/run/atsproxy.pid`, `/opt/var/run/atsredirect.pid` — PID-файлы `start-stop-daemon`.
-- `/opt/etc/atsproxy/proxy.env` в репозиторий и установщик не входит; в рабочей конфигурации он остался от прежней версии клиента и не используется `atsproxy`/`atsredirect`.
+- `/opt/var/log/proxy.log`, `/opt/var/log/proxy-redirect.log` — stdout/stderr сервисов.
+- `/opt/var/run/proxy.pid`, `/opt/var/run/proxy-redirect.pid` — PID-файлы `start-stop-daemon`.
+- `/opt/etc/proxy/proxy.env` в репозиторий и установщик не входит; в рабочей конфигурации он остался от прежней версии клиента и не используется `proxy`/`proxy-redirect`.

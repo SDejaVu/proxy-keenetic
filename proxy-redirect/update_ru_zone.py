@@ -4,7 +4,7 @@
 Источник: https://www.ipdeny.com/ipblocks/data/aggregated/ru-aggregated.zone
 Файл ru.zone уже лежит в репозитории; запускать при необходимости обновить GeoIP:
     python update_ru_zone.py
-После обновления пересоберите atsredirect (ru.zone встраивается через go:embed).
+После обновления пересоберите proxy-redirect (ru.zone встраивается через go:embed).
 """
 import ipaddress
 import os

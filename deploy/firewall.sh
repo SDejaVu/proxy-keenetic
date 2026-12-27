@@ -1,12 +1,12 @@
 #!/opt/bin/sh
 PATH=/opt/sbin:/opt/bin:/opt/usr/sbin:/opt/usr/bin:/usr/sbin:/usr/bin:/sbin:/bin
-# iptables rules for transparent AtsProxy on Keenetic.
+# iptables rules for transparent proxy on Keenetic.
 # Devices listed in exclude-devices.txt bypass the proxy completely.
 IPT=/opt/sbin/iptables
-CH_NAT=ATS_PROXY_NAT
-CH_FWD=ATS_PROXY_FWD
+CH_NAT=PROXY_NAT
+CH_FWD=PROXY_FWD
 REDIR_PORT=13200
-EXCL=/opt/etc/atsproxy/exclude-devices.txt
+EXCL=/opt/etc/proxy/exclude-devices.txt
 
 list_excl() {
     [ -f "$EXCL" ] || return 0

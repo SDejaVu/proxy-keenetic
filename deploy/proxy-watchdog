@@ -1,0 +1,14 @@
+#!/bin/sh
+# Cron.1min watchdog: keep proxy + proxy-redirect alive while service is enabled.
+[ -f /opt/etc/proxy/enabled ] || exit 0
+
+if ! pidof proxy >/dev/null 2>&1; then
+    /opt/etc/init.d/S91proxy start >/dev/null 2>&1
+fi
+
+if ! pidof proxy-redirect >/dev/null 2>&1; then
+    /opt/etc/init.d/S92redirect start >/dev/null 2>&1
+else
+    /opt/etc/proxy/firewall.sh ensure >/dev/null 2>&1
+fi
+exit 0

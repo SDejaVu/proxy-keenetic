@@ -66,9 +66,9 @@ const (
 )
 
 var (
-	listenAddr = envOr("ATS_LISTEN", "0.0.0.0:13200")
-	upAddr     = envOr("ATS_UPSTREAM", "127.0.0.1:13128")
-	debug      = os.Getenv("ATS_DEBUG") == "1"
+	listenAddr = envOr("REDIRECT_LISTEN", "0.0.0.0:13200")
+	upAddr     = envOr("REDIRECT_UPSTREAM", "127.0.0.1:13128")
+	debug      = os.Getenv("REDIRECT_DEBUG") == "1"
 )
 
 func envOr(k, d string) string {
@@ -79,7 +79,7 @@ func envOr(k, d string) string {
 func main() {
 	initRU()
 	log.SetFlags(log.LstdFlags)
-	log.Printf("atsredirect: listen=%s upstream=%s", listenAddr, upAddr)
+	log.Printf("proxy-redirect: listen=%s upstream=%s", listenAddr, upAddr)
 	ln, err := net.Listen("tcp", listenAddr)
 	if err != nil { log.Fatalf("listen: %v", err) }
 	for {
@@ -124,7 +124,7 @@ func handle(c *net.TCPConn) {
 			direct(c, ip, port, buf)
 			return
 		}
-		// No SNI/Host (ECH or non-TLS): non-RU destination -> proxy by IP via AtsProxy.
+		// No SNI/Host (ECH or non-TLS): non-RU destination -> proxy by IP via local proxy.
 		host = ip.String()
 		if debug { log.Printf("proxy %s:%d (no SNI, non-RU ip)", host, port) }
 	}

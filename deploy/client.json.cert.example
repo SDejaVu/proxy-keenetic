@@ -8,7 +8,7 @@
   "api": "proxy.example.com",
   "username": "",
   "password": "",
-  "ca": "-----BEGIN CERTIFICATE-----\n...CA certificate issued by your AtsProxy server...\n-----END CERTIFICATE-----\n",
+  "ca": "-----BEGIN CERTIFICATE-----\n...CA certificate issued by your proxy server...\n-----END CERTIFICATE-----\n",
   "cert": "-----BEGIN CERTIFICATE-----\n...client certificate issued for this router...\n-----END CERTIFICATE-----\n",
   "key": "-----BEGIN PRIVATE KEY-----\n...client private key...\n-----END PRIVATE KEY-----\n",
   "insecure": false,

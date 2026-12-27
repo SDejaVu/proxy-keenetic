@@ -47,10 +47,11 @@ else
     if "$CURL" -fsSL --connect-timeout 10 --max-time 30 -o "$TMP/SHA256SUMS" "$SUMS_URL" 2>/dev/null; then
         want=""
         while read -r sum name; do
-            [ "$name" = "$ASSET" ] && want="$sum"
+            if [ "$name" = "$ASSET" ]; then want="$sum"; fi
         done < "$TMP/SHA256SUMS"
         if [ -n "$want" ] && command -v sha256sum >/dev/null 2>&1; then
-            got="$(sha256sum "$TMP/$ASSET" | while read -r h rest; do echo "$h"; done)"
+            got="$(sha256sum "$TMP/$ASSET")"
+            got="${got%% *}"
             [ "$got" = "$want" ] || fail "контрольная сумма SHA-256 не совпала: скачанный архив повреждён."
             echo "SHA-256 проверена."
         fi

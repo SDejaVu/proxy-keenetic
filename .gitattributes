@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.sh text eol=lf
+S91atsproxy text eol=lf
+S92atsredirect text eol=lf
+atsproxy-watchdog text eol=lf
+*.go text eol=lf
+*.html text eol=lf
+*.md text eol=lf
+*.zone text eol=lf
+*.png binary
+*.ico binary

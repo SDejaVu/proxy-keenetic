@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kproxy</title>
+<meta name="theme-color" content="#4f46e5">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#16191d;--dim:#5f6873;--line:#dfe3e8;--on:#16a34a;--warn:#d97706;--bad:#dc2626;--acc:#1f5fd6}
+@media (prefers-color-scheme:dark){:root{--bg:#121417;--card:#1b1e23;--ink:#e8eaed;--dim:#9aa3ad;--line:#2c3138;--acc:#6c9cff}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:680px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:20px;margin:0 0 2px}.sub{color:var(--dim);margin:0 0 20px;font-size:13px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 6px}h3{font-size:13px;margin:12px 0 4px;color:var(--dim);font-weight:600}
+.top{display:flex;align-items:center;gap:16px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none;background:var(--dim)}
+.dot.ok{background:var(--on)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.st{flex:1}.st b{display:block;font-size:16px}.st span{color:var(--dim);font-size:13px}
+.sw{position:relative;width:52px;height:30px;flex:none}.sw input{opacity:0;width:0;height:0}
+.sw i{position:absolute;inset:0;border-radius:15px;background:#b8bec6;cursor:pointer;transition:.15s}
+.sw i:before{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.15s}
+.sw input:checked+i{background:var(--on)}.sw input:checked+i:before{transform:translateX(22px)}
+.sw input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}
+textarea{width:100%;min-height:150px;font:13px/1.5 Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+.hint{color:var(--dim);font-size:13px;margin:4px 0 10px}
+button{font:inherit;padding:7px 16px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer}
+button:disabled{opacity:.5}button.sec{background:var(--card);color:var(--acc)}
+.row{display:flex;gap:10px;align-items:center;margin-top:10px}.msg{font-size:13px}.msg.err{color:var(--bad)}.msg.ok{color:var(--on)}
+label.ck{display:flex;gap:10px;align-items:flex-start;margin:8px 0;cursor:pointer}label.ck input{margin-top:4px}
+.kv{font-size:13px;color:var(--dim);margin-top:10px}code{font-family:Consolas,monospace}
+.field{display:block;width:100%;margin-top:4px;font:14px/1.4 "Segoe UI",system-ui,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea.pem{width:100%;min-height:92px;font:12px/1.4 Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+.srv-label{display:block;font-size:13px;color:var(--dim);margin:10px 0 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.grid2{grid-template-columns:1fr}}
+.filelab{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--acc);cursor:pointer;margin:6px 6px 6px 0;padding:5px 10px;border:1px dashed var(--acc);border-radius:8px}
+.filelab input{display:none}
+.sep{border:0;border-top:1px solid var(--line);margin:18px 0 0}
+.chev{display:inline-block;transition:transform .15s;margin-left:4px}
+#toggleSrv[aria-expanded="true"] .chev{transform:rotate(180deg)}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title">Kproxy</h1>
+<p class="sub" id="sub"></p>
+<section>
+ <div class="top">
+  <span class="dot" id="dot"></span>
+  <div class="st"><b id="text">…</b><span id="detail"></span></div>
+  <label class="sw" title="Включить или выключить прокси"><input type="checkbox" id="sw" aria-label="Прокси включён"><i></i></label>
+ </div>
+ <div class="kv" id="kv"></div>
+</section>
+<section>
+ <h2>Мои сайты напрямую</h2>
+ <p class="hint">Эти адреса открываются без прокси. По одному на строку: <code>example.com</code> вместе с поддоменами, <code>*.ru</code> для всей зоны, <code>192.168.5.10</code> или <code>10.20.0.0/16</code>.</p>
+ <textarea id="personal" spellcheck="false" aria-label="Мои сайты напрямую"></textarea>
+ <div class="row"><button id="save">Сохранить</button><span class="msg" id="msg" role="status"></span></div>
+</section>
+<section>
+ <h2>Мои сайты всегда через прокси</h2>
+ <p class="hint">Важнее списков «напрямую»: например, <code>*.ru</code> идёт напрямую, а <code>sberbank.ru</code> отсюда — через прокси. Форматы те же.</p>
+ <textarea id="force" spellcheck="false" aria-label="Мои сайты всегда через прокси"></textarea>
+ <div class="row"><button id="savef">Сохранить</button><span class="msg" id="msgf" role="status"></span></div>
+</section>
+<section>
+ <h2>Сервис</h2>
+ <p class="hint">Перезапуск применяет настройки и перезапускает прокси-сервис. Списки исключений сохраняются.</p>
+ <div class="row"><button id="restart" class="sec">Перезапустить сервис</button><span class="msg" id="msgr" role="status"></span></div>
+</section>
+<section>
+ <h2>Настройки</h2>
+ <label class="ck"><input type="checkbox" id="fs"><span>Если сервер недоступен, временно выключать прокси, чтобы интернет работал напрямую</span></label>
+ <label class="ck" id="arw"><input type="checkbox" id="ar"><span>Запускать при входе в Windows</span></label>
+</section>
+<section>
+ <div class="row" style="margin-top:0"><button id="toggleSrv" class="sec" aria-expanded="false" aria-controls="srvPanel">Настройки прокси-сервера <span class="chev">▾</span></button></div>
+ <div id="srvPanel" hidden>
+  <p class="hint" style="margin-top:14px">Адрес сервера и способ авторизации. После сохранения сервис автоматически перезапустится.</p>
+  <div class="grid2">
+   <label class="srv-label">Сервер<input class="field" id="srv" autocomplete="off" placeholder="proxy.example.com"></label>
+   <label class="srv-label">Порт<input class="field" id="sport" type="number" inputmode="numeric" min="1" max="65535" placeholder="8080"></label>
+  </div>
+  <label class="srv-label">Тип авторизации<select class="field" id="auth"><option value="cert">Сертификат (mTLS)</option><option value="password">Логин и пароль</option><option value="none">Без авторизации (адрес и порт)</option></select></label>
+  <div id="protoblock">
+   <div class="grid2">
+    <label class="srv-label">Протокол<select class="field" id="proto"><option value="http">HTTP</option><option value="https">HTTPS (TLS)</option></select></label>
+    <label class="srv-label" id="userwrap">Логин<input class="field" id="suser" autocomplete="username" placeholder="user"></label>
+   </div>
+   <p class="hint" style="margin:6px 0 0">Для обычного прокси по адресу и порту выбирайте <b>HTTP</b>; <b>HTTPS</b> — только если прокси работает по TLS.</p>
+   <label class="srv-label" id="passwrap">Пароль<input class="field" id="spass" type="password" autocomplete="new-password" placeholder="Пароль"></label>
+   <label class="ck" id="insecureWrap"><input type="checkbox" id="sinsecure"><span>Не проверять сертификат сервера (для HTTPS)</span></label>
+  </div>
+  <div id="certblock">
+   <label class="srv-label">Клиентский сертификат (PEM)<textarea id="scert" class="pem" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----"></textarea></label>
+   <label class="srv-label">Приватный ключ клиента (PEM)<textarea id="skey" class="pem" spellcheck="false" placeholder="-----BEGIN PRIVATE KEY-----"></textarea></label>
+  </div>
+  <label class="srv-label" id="cawrap">CA-сертификат сервера (PEM)<textarea id="sca" class="pem" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----"></textarea></label>
+  <div class="row">
+   <label class="filelab" id="fcaWrap">CA из файла<input type="file" id="fca" accept=".pem,.crt,.cer,.txt"></label>
+   <label class="filelab" id="fcertWrap">Сертификат из файла<input type="file" id="fcert" accept=".pem,.crt,.cer,.txt"></label>
+   <label class="filelab" id="fkeyWrap">Ключ из файла<input type="file" id="fkey" accept=".pem,.key,.txt"></label>
+  </div>
+  <div class="row"><button id="saveSrv">Сохранить и перезапустить</button><span class="msg" id="msgs" role="status"></span></div>
+  <hr class="sep">
+  <h3 style="margin:14px 0 4px">Общие списки от администратора</h3>
+  <p class="hint">Приходят с сервера и обновляются сами, пока вы их не отредактировали. После сохранения список хранится локально.</p>
+  <label class="srv-label">Напрямую<textarea id="shared" class="pem" spellcheck="false"></textarea></label>
+  <div class="row"><button id="saveShared" class="sec">Сохранить общий список</button><span class="msg" id="msgs2" role="status"></span></div>
+  <label class="srv-label">Всегда через прокси<textarea id="sharedf" class="pem" spellcheck="false"></textarea></label>
+  <div class="row"><button id="saveSharedf" class="sec">Сохранить общий список</button><span class="msg" id="msgs3" role="status"></span></div>
+ </div>
+</section>
+</main>
+<script>
+"use strict";
+const T=new URLSearchParams(location.search).get("t");const $=id=>document.getElementById(id);let dirty=false,dirtyF=false,dirtySrv=false,dirtySH=false,dirtySHF=false,restarting=false,lastAuth="cert";
+async function api(p,b){const r=await fetch(p,{method:b?"POST":"GET",headers:{"X-Token":T,"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||("Ошибка "+r.status));return d}
+function show(s){
+ document.title="Kproxy";$("title").textContent="Kproxy";$("sub").textContent="Клиент "+s.name+" · сервер "+s.server+" · версия "+s.version;
+ $("text").textContent=s.text;$("sw").checked=s.enabled;
+ const cls=s.link==="denied"?"bad":!s.enabled?"":s.link==="ok"?"ok":"warn";$("dot").className="dot "+cls;
+ $("detail").textContent=s.error&&s.link!=="ok"?s.error:s.last_ok?"Связь проверена "+new Date(s.last_ok).toLocaleTimeString("ru-RU"):"";
+ $("kv").textContent="Локальный адрес прокси: "+s.listen+(s.sys_on?" · включён в системе":" · в системе выключен");
+ if(!dirty)$("personal").value=(s.personal||[]).join("\n");
+ if(!dirtyF)$("force").value=(s.personal_force||[]).join("\n");
+ if(!dirtySH)$("shared").value=(s.shared||[]).join("\n");
+ if(!dirtySHF)$("sharedf").value=(s.shared_force||[]).join("\n");
+ $("fs").checked=s.failsafe;$("ar").checked=s.autorun;$("arw").hidden=!s.can_autorun;
+ if(!restarting){$("sw").disabled=false;$("save").disabled=false;$("savef").disabled=false;$("restart").disabled=false;$("saveSrv").disabled=false;$("saveShared").disabled=false;$("saveSharedf").disabled=false}
+}
+function setBusy(on){restarting=on;for(const id of ["sw","save","savef","restart","saveSrv","saveShared","saveSharedf"])$(id).disabled=on}
+async function waitBack(msgEl){
+ setBusy(true);$("text").textContent="Сервис перезапускается…";$("dot").className="dot warn";$("detail").textContent="";
+ if(msgEl){msgEl.className="msg";msgEl.textContent="Перезапуск…"}
+ for(let i=0;i<40;i++){
+  await new Promise(r=>setTimeout(r,500));
+  try{const s=await api("/api/state");setBusy(false);show(s);if(msgEl){msgEl.className="msg ok";msgEl.textContent="Сервис перезапущен"}return true}catch(e){}
+ }
+ setBusy(false);$("text").textContent="Сервис не отвечает";$("dot").className="dot bad";
+ if(msgEl){msgEl.className="msg err";msgEl.textContent="Не удалось перезапустить сервис"}
+ return false;
+}
+async function load(){
+ if(restarting)return;
+ try{show(await api("/api/state"))}
+ catch(e){if(!restarting){$("text").textContent="Сервис перезапускается…";$("dot").className="dot warn"}}
+}
+function toggleAuth(){
+ const auth=$("auth").value,pw=auth==="password",cert=auth==="cert";
+ $("protoblock").hidden=cert;$("certblock").hidden=!cert;
+ $("userwrap").hidden=!pw;$("passwrap").hidden=!pw;
+ $("fcertWrap").hidden=!cert;$("fkeyWrap").hidden=!cert;
+ $("insecureWrap").hidden=cert||$("proto").value!=="https";
+ const showCA=cert||($("proto").value==="https"&&!$("sinsecure").checked);
+ $("cawrap").hidden=!showCA;$("fcaWrap").hidden=!showCA;
+}
+function fillServer(d){
+ $("auth").value=(d.auth==="password"||d.auth==="none")?d.auth:"cert";
+ lastAuth=$("auth").value;
+ $("srv").value=d.server||"";$("sport").value=d.port||"";
+ $("proto").value=d.protocol||"https";$("suser").value=d.username||"";
+ $("spass").value="";$("spass").placeholder=d.has_password?"Пароль сохранён — оставьте пустым":"Пароль";
+ $("sinsecure").checked=!!d.insecure;$("sca").value=d.ca||"";$("scert").value=d.cert||"";
+ $("skey").value="";$("skey").placeholder=d.has_key?"Ключ сохранён — оставьте пустым":"-----BEGIN PRIVATE KEY-----";
+ dirtySrv=false;toggleAuth();
+}
+async function loadServer(force){
+ if(dirtySrv&&!force)return;
+ try{fillServer(await api("/api/server"))}catch(e){}
+}
+for(const id of ["auth","srv","sport","proto","suser","spass","sinsecure","sca","scert","skey"]){
+ $(id).addEventListener("input",()=>{dirtySrv=true;$("msgs").textContent=""});
+ $(id).addEventListener("change",()=>{
+  dirtySrv=true;
+  if(id==="auth"){
+   const nv=$("auth").value;
+   if(nv!=="cert"&&lastAuth==="cert")$("proto").value="http";
+   lastAuth=nv;
+  }
+  if(id==="auth"||id==="proto"||id==="sinsecure")toggleAuth();
+ });
+}
+function bindFile(inputId,targetId){
+ $(inputId).onchange=()=>{const f=$(inputId).files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$(targetId).value=String(r.result||"");dirtySrv=true;$("msgs").className="msg";$("msgs").textContent="Загружен файл: "+f.name};r.readAsText(f)};
+}
+bindFile("fca","sca");bindFile("fcert","scert");bindFile("fkey","skey");
+$("toggleSrv").onclick=()=>{const p=$("srvPanel");p.hidden=!p.hidden;$("toggleSrv").setAttribute("aria-expanded",String(!p.hidden));if(!p.hidden)loadServer()};
+$("saveSrv").onclick=async()=>{
+ $("saveSrv").disabled=true;$("msgs").className="msg";$("msgs").textContent="Сохранение…";
+ const auth=$("auth").value;
+ const body={auth:auth,server:$("srv").value.trim(),port:parseInt($("sport").value,10)||0,protocol:$("proto").value,username:auth==="password"?$("suser").value.trim():"",password:auth==="password"?$("spass").value:"",ca:$("sca").value,cert:$("scert").value,key:$("skey").value,insecure:$("sinsecure").checked};
+ try{await api("/api/server",body);dirtySrv=false;await waitBack($("msgs"));await loadServer(true);$("msgs").className="msg ok";$("msgs").textContent="Сохранено, сервис перезапущен";$("saveSrv").disabled=false}
+ catch(x){$("saveSrv").disabled=false;$("msgs").className="msg err";$("msgs").textContent=x.message}
+};
+$("shared").oninput=()=>{dirtySH=true;$("msgs2").textContent=""};
+$("saveShared").onclick=async()=>{$("saveShared").disabled=true;try{dirtySH=false;show(await api("/api/shared",{text:$("shared").value}));await waitBack($("msgs2"))}
+ catch(x){dirtySH=true;$("saveShared").disabled=false;$("msgs2").className="msg err";$("msgs2").textContent=x.message}};
+$("sharedf").oninput=()=>{dirtySHF=true;$("msgs3").textContent=""};
+$("saveSharedf").onclick=async()=>{$("saveSharedf").disabled=true;try{dirtySHF=false;show(await api("/api/shared-force",{text:$("sharedf").value}));await waitBack($("msgs3"))}
+ catch(x){dirtySHF=true;$("saveSharedf").disabled=false;$("msgs3").className="msg err";$("msgs3").textContent=x.message}};
+$("sw").onchange=async e=>{const on=e.target.checked;try{show(await api("/api/toggle",{on}));await waitBack()}catch(x){alert(x.message);load()}};
+$("personal").oninput=()=>{dirty=true;$("msg").textContent=""};
+$("save").onclick=async()=>{$("save").disabled=true;try{dirty=false;show(await api("/api/personal",{text:$("personal").value}));await waitBack($("msg"))}
+ catch(x){dirty=true;$("save").disabled=false;$("msg").className="msg err";$("msg").textContent=x.message}};
+$("force").oninput=()=>{dirtyF=true;$("msgf").textContent=""};
+$("savef").onclick=async()=>{$("savef").disabled=true;try{dirtyF=false;show(await api("/api/personal-force",{text:$("force").value}));await waitBack($("msgf"))}
+ catch(x){dirtyF=true;$("savef").disabled=false;$("msgf").className="msg err";$("msgf").textContent=x.message}};
+$("fs").onchange=async e=>show(await api("/api/options",{failsafe:e.target.checked}));
+$("ar").onchange=async e=>show(await api("/api/options",{autorun:e.target.checked}));
+$("restart").onclick=async()=>{try{$("msgr").className="msg";$("msgr").textContent="Перезапуск…";await api("/api/restart",{});await waitBack($("msgr"))}catch(x){$("msgr").className="msg err";$("msgr").textContent=x.message;setBusy(false)}};
+load();setInterval(()=>{if(!document.hidden)load()},3000);
+</script>
+</body>
+</html>

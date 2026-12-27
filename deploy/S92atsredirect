@@ -1,0 +1,58 @@
+#!/bin/sh
+# Transparent redirector for AtsProxy (SNI/Host + GeoIP fallback) on Keenetic router.
+# Sourced by /opt/etc/init.d/rc.unslung: do not use exit here.
+
+DIR=/opt/etc/atsproxy
+RUN="$DIR/run-atsredirect.sh"
+FW="$DIR/firewall.sh"
+LOG=/opt/var/log/atsredirect.log
+PID=/opt/var/run/atsredirect.pid
+export ATS_LISTEN=0.0.0.0:13200
+export ATS_UPSTREAM=127.0.0.1:13128
+export GOMEMLIMIT=32MiB
+export GOGC=50
+PATH=/opt/sbin:/opt/bin:/opt/usr/sbin:/opt/usr/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+red_start() {
+    mkdir -p /opt/var/run /opt/var/log
+    [ -f "$DIR/enabled" ] || { echo "atsredirect: disabled (start S91atsproxy first)"; return 1; }
+    [ -x "$RUN" ] || { echo "atsredirect: $RUN not found"; return 1; }
+    if ! pidof atsredirect >/dev/null 2>&1; then
+        rm -f "$PID"
+        /opt/sbin/start-stop-daemon -S -b -m -p "$PID" -x /bin/sh -- "$RUN"
+        sleep 1
+    fi
+    if pidof atsredirect >/dev/null 2>&1; then
+        [ -x "$FW" ] && "$FW" start
+        echo "atsredirect: started"
+        return 0
+    fi
+    echo "atsredirect: failed to start, see $LOG"
+    return 1
+}
+
+red_stop() {
+    [ -x "$FW" ] && "$FW" stop
+    if [ -f "$PID" ]; then kill "$(cat "$PID")" 2>/dev/null; fi
+    pidof atsredirect >/dev/null 2>&1 && killall atsredirect 2>/dev/null
+    rm -f "$PID"
+    echo "atsredirect: stopped"
+    return 0
+}
+
+red_status() {
+    if pidof atsredirect >/dev/null 2>&1; then
+        echo "atsredirect: running (pid $(pidof atsredirect))"
+        return 0
+    fi
+    echo "atsredirect: stopped"
+    return 1
+}
+
+case "$1" in
+    start) red_start ;;
+    stop) red_stop ;;
+    restart) red_stop; sleep 1; red_start ;;
+    status) red_status ;;
+    *) echo "Usage: $0 {start|stop|restart|status}" ;;
+esac

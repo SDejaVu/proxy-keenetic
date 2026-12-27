@@ -1,0 +1,5 @@
+dist/
+*.exe
+*.tmp
+.DS_Store
+Thumbs.db

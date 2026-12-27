@@ -1,0 +1,16 @@
+{
+  "name": "keenetic-home",
+  "title": "Kproxy",
+  "server": "proxy.example.com",
+  "port": 55777,
+  "protocol": "https",
+  "auth": "cert",
+  "api": "proxy.example.com",
+  "username": "",
+  "password": "",
+  "ca": "-----BEGIN CERTIFICATE-----\n...CA certificate issued by your AtsProxy server...\n-----END CERTIFICATE-----\n",
+  "cert": "-----BEGIN CERTIFICATE-----\n...client certificate issued for this router...\n-----END CERTIFICATE-----\n",
+  "key": "-----BEGIN PRIVATE KEY-----\n...client private key...\n-----END PRIVATE KEY-----\n",
+  "insecure": false,
+  "local_port": 13128
+}

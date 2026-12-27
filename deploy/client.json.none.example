@@ -1,0 +1,16 @@
+{
+  "name": "keenetic-home",
+  "title": "Kproxy",
+  "server": "proxy.example.com",
+  "port": 43128,
+  "protocol": "http",
+  "auth": "none",
+  "api": "proxy.example.com",
+  "username": "",
+  "password": "",
+  "ca": "",
+  "cert": "",
+  "key": "",
+  "insecure": false,
+  "local_port": 13128
+}
